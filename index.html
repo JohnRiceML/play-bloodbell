@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#080e11">
+<title>Bloodbell — The Hollow Rite</title>
+<style>
+*{box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none}
+body,html{margin:0;width:100%;height:100%;overflow:hidden;background:#05080a}
+body{display:grid;place-items:center}
+canvas{width:min(100vw,177.77778vh);height:min(100vh,56.25vw);outline:0;display:block}
+</style></head>
+<body>
+<div id="loading" role="status" style="position:fixed;inset:0;display:grid;place-content:center;background:#080e11;color:#efc38c;text-align:center;letter-spacing:.2em">
+  <strong style="font: bold clamp(24px,6vw,66px) Georgia,serif;letter-spacing:.09em">BLOODBELL</strong>
+  <span style="margin-top:1rem;font:12px system-ui;letter-spacing:.2em">LOADING THE HOLLOW RITE</span>
+</div>
+<canvas tabindex="0" width="1280" height="720" aria-label="Bloodbell. Choose Story Run or press K on the main menu for a three-wave Quick Run. In the Undercroft, walk with left and right, press Enter to interact and Up to read rescued names. Press Y in the menus or during combat to choose an ultimate. Press U to equip, Enter to practice, and L at full Fury to cast. During an install, tap L again to finish or hold L to counter a strike with Blood Toll. During Phantom Bloom, aim and dodge to blink behind enemies. Press C from the main menu, fighter select or pause for the ability chart. Use 1 through 3 to switch fighters, arrows to explore, B to cycle Upgrades, Combat and Relic pairs. In Upgrades press U to buy a rank or Q to refund the latest rank in a branch. Space to pause the demo, R to replay and Escape to go back. From the menu or fighter select, press Enter to practice and G to return to the chart. Press G at the main menu for Combo Gallery. Choose Powers for each fighter’s signature moves or Boss Air for boss combos. Build Tremor with slams as Iron Ox or Silk by crossing and wounding enemies as Viper. Spend two or three bars with Down and K. As the Exile, build 40 Heat from punches, then hold Down and K and release for Sunfist. Fully charge at 100 for Solar Break. In the gallery use 1, 2 or 3 for fighters, arrow keys to browse, Space to pause, R to replay, K to change speed, Enter to practice and G to return. Press Enter at the main menu to compare fighters. Q and E change category, U pauses previews, R replays, N advances, T resumes Auto. Choose fighter 1, 2 or 3. On the Training Pit opponent screen, up and down preview enemies, left and right switch moves, U pauses, R replays and Enter starts sparring. V starts a grab drill for a single enemy. Press U at Break free to escape a grapple. Relic cards play example combos. Press 1 through 4 to choose or R to redraw. Move with WASD or arrows. Hold J to juggle, K to smash or spike, hold K to charge, W and K to launch, Launch a pack of grunts with Up + K. After launching, hold J, tap U to catch, then J to relaunch or K to slam. Press E during an air juggle for a fighter-specific skill. Shift to dodge, Space to jump, tap U to grapple or hold to carry, Q to pick up or throw, J to swing or K to smash a held object, while carrying press Q near a second foe for a paired finisher or release U sideways and tap U on the follow-up for a crowd throw into a finisher. While carrying press E for Double Crush, J for Giant Swing, Shift then K for Wall to Table, Shift to rush a wall, K to break a table or L to rush a lit hazard without spending Fury, hold W and release U to throw over the rail, after a wall kill press K then L or L then K on the prompts for a triple execution. In training press G then zero to see the full chain. In training press N to practice boss throws. Hold U after a boss misses or their guard breaks. Press Shift to drive through the wall, then U to catch or K to spike. At 20 percent boss health use Q near the boss or throw a guard into them. Tap K on Cross Impact. In training press G then V or H for arena finishes. G for finishers, B for build, E for skill, L for Fury. Escape to pause."></canvas>
+<img fetchpriority="low" id="art-sanctuary34" hidden src="sanctuary34.png" alt="">
+<img fetchpriority="low" id="art-keeper34" hidden src="keeper34.png" alt="">
+<img fetchpriority="low" id="art-abbess34" hidden src="abbess34.png" alt="">
+<img fetchpriority="low" id="art-tyrant34" hidden src="tyrant34.png" alt="">
+<img fetchpriority="low" id="art-dawn34" hidden src="dawn34.png" alt="">
+<img fetchpriority="low" id="wild-flood" hidden src="flood35.webp" alt="">
+<img fetchpriority="low" id="wild-frost" hidden src="frost35.webp" alt="">
+<img fetchpriority="low" id="wild-night" hidden src="night35.webp" alt="">
+<img fetchpriority="low" id="wild-wood" hidden src="wood35.webp" alt="">
+<img fetchpriority="low" id="wild-sky" hidden src="sky35.webp" alt="">
+<img fetchpriority="low" id="wild-kiln" hidden src="kiln35.webp" alt="">
+<img fetchpriority="low" id="wild-tide" hidden src="tide35.webp" alt="">
+<img fetchpriority="low" id="wild-choir" hidden src="choir37.webp" alt="">
+<img fetchpriority="low" id="wild-gaol" hidden src="gaol37.webp" alt="">
+<img fetchpriority="low" id="wild-maze" hidden src="maze37.webp" alt="">
+<img fetchpriority="low" id="wild-vault" hidden src="vault37.webp" alt="">
+<img fetchpriority="low" id="vow38-1" hidden src="oath138.webp" alt="">
+<img fetchpriority="low" id="vow38-2" hidden src="oath238.webp" alt="">
+<img fetchpriority="low" id="vow38-3" hidden src="oath338.webp" alt="">
+<img fetchpriority="low" id="vow38-4" hidden src="oath438.webp" alt="">
+<img fetchpriority="low" id="vow38-5" hidden src="oath538.webp" alt="">
+<img fetchpriority="low" id="wild-stag" hidden src="stag35.webp" alt="">
+<img id="cover" hidden src="cover.png" alt="">
+<img id="art-ox" hidden src="ox.png">
+<img id="art-exile" hidden src="exile.png">
+<img id="art-viper" hidden src="viper.png">
+<script src="arena.js"></script>
+<script src="fighters.js"></script>
+<script src="last-toll-audio.js"></script>
+<script src="fighter-themes.js"></script>
+<script src="last-toll.js"></script>
+<script src="impact.js"></script>
+<script src="game.js"></script>
+<script>
+requestAnimationFrame(() => document.getElementById('loading').remove());
+</script></body></html>

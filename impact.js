@@ -5,8 +5,12 @@ window.createBloodbellEffects=function(random){
   const range = (a,b) => a + random() * (b-a);
   const clamp = x => Math.max(0,Math.min(1,x));
   let ac, master, score, noise, hall, muted = false, nextBeat = 0, beat = 0;
-  let music, musicMark, fallback=false;
+  let music, voice, musicMark, fallback=false, voiceScene;
   function scoreFrame(mode,run,chief,execution,style,cast,form){
+    if(voiceScene!==mode){
+      voiceScene=mode;
+      if(['title','fall','roster','gallery','opponents','refuge','pause','win'].includes(mode))voice?.stop();
+    }
     music?.update(mode,run,chief,execution,style,musicMark,cast,form);
     musicMark=null;
   }
@@ -96,15 +100,19 @@ window.createBloodbellEffects=function(random){
         limiter.ratio.value=6;
         limiter.attack.value=.003;
         limiter.release.value=.13;
+        // Keep narration ducking independent of mute, combat dynamics and fallback gain.
+        const musicDuck=ac.createGain(),effectsDuck=ac.createGain();
+        musicDuck.connect(output);
+        effectsDuck.connect(output);
         const effectsLevel=ac.createGain();
         effectsLevel.gain.value=.66;
-        limiter.connect(effectsLevel);effectsLevel.connect(output);
+        limiter.connect(effectsLevel);effectsLevel.connect(effectsDuck);
         master=ac.createGain();
         master.gain.value=muted?0:.82;
         master.connect(limiter);
         score=ac.createGain();
         score.gain.value=muted?0:1;
-        score.connect(output);
+        score.connect(musicDuck);
         noise=ac.createBuffer(1,2*ac.sampleRate,ac.sampleRate);
         const arr=noise.getChannelData(0);
         for(let i=0;i<arr.length;i++)arr[i]=range(-1,1);
@@ -116,6 +124,11 @@ window.createBloodbellEffects=function(random){
             music=null;useFallback();
           });
         }else useFallback();
+        if(window.createBloodbellVoice&&window.bloodbellVoices){
+          voice=window.createBloodbellVoice(ac,output,musicDuck,window.bloodbellVoices,effectsDuck);
+          voice.mute(muted);
+          voice.prepare();
+        }
       }
       if(ac.state!=='running')ac.resume().then(schedule).catch(()=>{});
       else schedule();
@@ -150,8 +163,10 @@ window.createBloodbellEffects=function(random){
       score.gain.setTargetAtTime(muted?0:1,ac.currentTime,.017);
       music.mute(muted);
     }
+    if(voice)voice.mute(muted);
     if(!muted)schedule();
   }
+  function speak(id){if(voice&&!muted)voice.speak(id);}
   // Two ascending notes cue the charge thresholds. Both stay above the
   // sub-bass range reserved for the release, including on laptop speakers.
   function windup(style,tier=1){
@@ -482,16 +497,99 @@ window.createBloodbellEffects=function(random){
       case 'viper3':
         hiss(t,329,6000,.42,.14);hiss(t+.41,5800,169,.44,.21);tone(t,133,580,.52,.11);break;
 
-      case 'fatalBlow':
-        tone(t,134,27,.63,.48);hiss(t,3200,148,.32,.36);chime(t+.065,73.42,.2);break;
-      case 'lastPulse':
-        tone(t,107,44,.21,.34);tone(t+.18,89,34,.26,.26);hiss(t,380,3710,.53,.125);break;
-      case 'ashBreak':
-        chime(t,293.66,.13);chime(t+.09,587.33,.057);hiss(t,6100,165,.94,.26);
-        tone(t,97,29,.57,.28);break;
-      case 'defeat':
-        [146.83,138.59,110,73.42].forEach((n,i)=>chime(t+i*.35,n,.16));
-        hiss(t,1160,114,1.6,.45);break;
+      case 'fatalBlow':{
+        tone(t,110,24,.82,.48,'sine',master,.002);
+        tone(t,168,42,.26,.24,'triangle',master,.001);
+        hiss(t,4400,920,.068,.34,1.35,master,.001);
+        tone(t+.008,690,145,.058,.15,'triangle',master,.001);
+        hiss(t+.012,2600,210,.14,.22,.75,master,.002);
+        hiss(t+.028,220,1480,.115,.17,2.4,master,.088);
+        const bellAt=t+.095, f0=73.42;
+        for(const [r,a,d,sag] of [[1.0,.28,3.1,.997],[1.189,.18,2.6,.996],[2.006,.16,2.2,1.0],[2.756,.10,1.65,1.0],[4.07,.065,1.15,1.0]]){
+          tone(bellAt,f0*r,f0*r*sag,d,a,'sine',master,.003);
+        }
+        tone(bellAt,f0*1.004,f0*1.001,2.4,.075,'sine',master,.008);
+        hiss(bellAt,3400,680,.14,.21,1.15,master,.002);
+        tone(bellAt,293.66,146.83,.11,.11,'triangle',master,.002);
+        break;
+      }
+      case 'oxFall':{
+        tone(t,92,23,.76,.34,'sine',master,.004);
+        for(let i=0;i<5;i++){
+          const at=t+.015+i*.042+range(0,.012);
+          hiss(at,range(950,2100),range(95,210),.12,.16-i*.018,1.35,master,.002);
+          tone(at,range(145,240),range(42,68),.085,.11,'triangle',master,.002);
+        }
+        for(const [f,a,d] of [[185,.16,.46],[292,.13,.38],[473,.09,.27],[719,.055,.18]]){
+          tone(t+.018,f,f*.985,d,a,'triangle',master,.002);
+        }
+        hiss(t+.018,3200,740,.14,.18,2.6,master,.001);
+        tone(t+.14,214,178,.22,.095,'triangle',master,.003);
+        tone(t+.14,518,492,.15,.05,'sine',master,.002);
+        tone(t+.06,52,26,.84,.26,'sine',master,.07);
+        hiss(t+.04,190,58,.78,.28,.75,master,.055);
+        break;
+      }
+      case 'exileFall':{
+        tone(t,128,34,.46,.24,'sine',master,.003);
+        for(const [f,a,d,off] of [[146.83,.16,1.35,.025],[220,.11,1.15,.035],[293.66,.085,.95,.055],[349.23,.055,.82,.19]]){
+          tone(t+off,f,f*.994,d,a,'sine',master,.014);
+        }
+        chime(t+.04,220,.062);
+        hiss(t+.035,1650,145,.74,.27,.92,master,.065);
+        hiss(t+.11,680,92,.68,.19,1.65,master,.09);
+        tone(t+.05,195,58,.54,.10,'triangle',master,.045);
+        for(let i=0;i<7;i++){
+          const at=t+.09+i*.072+range(0,.028);
+          hiss(at,range(3400,6800),range(1400,2600),.036,range(.055,.105),3.4,master,.001);
+          tone(at,range(980,2150),range(420,820),.028,.038,'triangle',master,.001);
+        }
+        break;
+      }
+      case 'viperFall':{
+        tone(t,162,39,.32,.22,'triangle',master,.002);
+        hiss(t,6400,1180,.28,.24,2.8,master,.003);
+        hiss(t+.065,3900,340,.42,.16,1.5,master,.025);
+        for(const [off,f0,f1,dur,lvl] of [[.045,880,220,.34,.11],[.125,659.25,293.66,.29,.095],[.215,523.25,220,.28,.085],[.315,392,174.61,.31,.08],[.43,293.66,146.83,.38,.075]]){
+          const at=t+off;
+          tone(at,f0,f1,dur,lvl,'sawtooth',master,.002);
+          tone(at,f0*1.006,f1*.995,dur*1.15,lvl*.75,'triangle',master,.002);
+          hiss(at,f0*3.2,f1*2.4,.048,lvl*1.1,2.6,master,.001);
+        }
+        break;
+      }
+      case 'lastPulse':{
+        tone(t,68,38,.21,.42,'sine',master,.012);
+        hiss(t,140,58,.13,.16,1.2,master,.014);
+        tone(t+.195,58,30,.27,.35,'sine',master,.011);
+        hiss(t+.195,118,48,.14,.12,1.3,master,.012);
+        hiss(t+.08,460,5200,.50,.17,2.2,master,.44);
+        tone(t+.11,440,880,.47,.075,'sine',master,.41);
+        tone(t+.14,698.46,1174.66,.44,.055,'sine',master,.38);
+        tone(t+.17,880,1760,.41,.038,'triangle',master,.35);
+        break;
+      }
+      case 'ashBreak':{
+        tone(t,104,29,.62,.32,'sine',master,.003);
+        chime(t,146.83,.135);chime(t+.075,293.66,.085);
+        tone(t+.02,174.61,173.8,1.45,.075,'sine',master,.012);
+        hiss(t,7600,2100,.095,.28,1.4,master,.001);
+        for(let i=0;i<9;i++){
+          const at=t+.012+i*.042+range(0,.024),cf=range(1480,4600);
+          tone(at,cf,cf*range(.72,.92),.045+range(0,.035),.048*(1-i*.07),'triangle',master,.001);
+          hiss(at,cf*1.7,cf*.45,.055,.11*(1-i*.06),3.6,master,.001);
+        }
+        hiss(t+.05,320,3400,1.28,.25,.85,master,.24);
+        hiss(t+.18,1200,5400,1.16,.13,1.85,master,.31);
+        break;
+      }
+      case 'defeat':{
+        for(const [off,n,v] of [[0,146.83,.105],[.42,138.59,.092],[.88,110,.088],[1.4,73.42,.125]])chime(t+off,n,v);
+        tone(t+1.4,73.42,73.1,2.8,.085,'sine',master,.012);
+        tone(t+1.42,87.31,86.9,2.2,.048,'sine',master,.018);
+        hiss(t,860,120,1.85,.16,.95,master,.18);
+        break;
+      }
       case 'win':
         [146.83,220,293.66,349.23,440,587.33].forEach((n,i)=>chime(t+i*.145,n,.15)); break;
     }
@@ -1007,6 +1105,18 @@ window.createBloodbellEffects=function(random){
     }
     cap()
   }
+  function killMark(x,y,dir=1,style='exile',boss=false,shattered=false){
+    const d=dir<0?-1:1,col=style==='ox'?'#ff9752':style==='viper'?'#74ebc2':'#ffcf74';
+    const angle=(d>0?-.32:Math.PI+.32)+range(-.14,.14);
+    accents.push({kind:'killRing',x,y,dir:d,col,angle,scale:boss?1.48:shattered?1.15:.92,age:0,life:boss?.34:.24});
+    const count=boss?22:shattered?14:8;
+    for(let i=0;i<count;i++){
+      const m=add('cinder',x+range(-42,42),y+range(-26,26),d*range(18,95)+range(-45,45),range(-145,-48),
+        -range(95,165),range(1.6,3.4)*(boss?1.25:1),range(.55,1.12),i%3===0?'#f6ebd4':i%2?'#f2c464':col,y+180);
+      m.sway=range(20,42);
+    }
+    cap();
+  }
 function cantorpart38(c){c.save();c.lineJoin='round';c.lineCap='round';c.beginPath();c.moveTo(0,-10);c.quadraticCurveTo(4.8,-5,4.2,2.5);c.lineTo(2.4,7.5);c.lineTo(0,10);c.lineTo(-2.8,7);c.lineTo(-4.4,1.8);c.quadraticCurveTo(-4.8,-5,0,-10);c.closePath();var g=c.createLinearGradient(-4,-10,4,10);g.addColorStop(0,'#e9d5ff');g.addColorStop(0.45,'#38bdf8');g.addColorStop(1,'#1e3a8a');c.fillStyle=g;c.fill();c.save();c.clip();c.fillStyle='rgba(30,58,138,0.45)';c.beginPath();c.moveTo(0,-10);c.lineTo(5,-2);c.lineTo(4,10);c.lineTo(0,10);c.closePath();c.fill();c.fillStyle='rgba(240,249,255,0.45)';c.beginPath();c.moveTo(-4,-3);c.lineTo(2,-7);c.lineTo(3,-4.5);c.lineTo(-4,0.5);c.closePath();c.fill();c.strokeStyle='#b45309';c.lineWidth=1.8;c.beginPath();c.moveTo(0,-10);c.lineTo(0,10);c.moveTo(-3.8,-0.5);c.quadraticCurveTo(-1.5,-4.5,0,-6);c.quadraticCurveTo(1.5,-4.5,3.8,-0.5);c.stroke();c.strokeStyle='#fde047';c.lineWidth=0.8;c.stroke();c.restore();c.strokeStyle='#0f172a';c.lineWidth=1.35;c.stroke();c.fillStyle='#fff';c.beginPath();c.moveTo(-2,-5.8);c.lineTo(-1.5,-4.3);c.lineTo(0,-3.8);c.lineTo(-1.5,-3.3);c.lineTo(-2,-1.8);c.lineTo(-2.5,-3.3);c.lineTo(-4,-3.8);c.lineTo(-2.5,-4.3);c.closePath();c.fill();c.restore();}
 
 function wardenpart38(c){c.save();c.rotate(-0.45);c.lineJoin='round';c.lineCap='round';c.beginPath();c.moveTo(-5,-6);c.lineTo(4,-6);c.arc(4,0,6,-1.57,0.75);c.lineTo(6.5,2.2);c.lineTo(8.2,4.5);c.lineTo(4,6);c.lineTo(-5,6);c.arc(-5,0,6,1.57,4.71);c.closePath();c.moveTo(-4,-2.4);c.lineTo(3.5,-2.4);c.arc(3.5,0,2.4,-1.57,1.57);c.lineTo(-4,2.4);c.arc(-4,0,2.4,1.57,4.71);c.closePath();c.fillStyle='#2a3036';c.fill('evenodd');c.strokeStyle='#0d1014';c.lineWidth=1.6;c.stroke();c.beginPath();c.moveTo(-4.5,-4.3);c.lineTo(3.5,-4.3);c.arc(3.5,0,4.3,-1.57,0.45);c.moveTo(3.2,4.3);c.lineTo(-4.5,4.3);c.arc(-4.5,0,4.3,1.57,4.71);c.strokeStyle='#3f7d65';c.lineWidth=1.35;c.stroke();const r=[[-6,-3.3],[4.5,-3.6],[-6,3.3]];for(let i=0;i<3;i++){const[x,y]=r[i];c.beginPath();c.arc(x,y,1.45,0,6.28);c.fillStyle='#c46d3b';c.fill();c.strokeStyle='#0d1014';c.lineWidth=0.9;c.stroke();c.fillStyle='#ffe0b2';c.fillRect(x-0.6,y-0.7,0.6,0.6);}c.beginPath();c.moveTo(-7.8,-2.2);c.lineTo(-5.2,-4.7);c.moveTo(-2.5,-4.7);c.lineTo(2.2,-4.7);c.moveTo(6.6,2.4);c.lineTo(8.1,4.3);c.strokeStyle='#e2f1ff';c.lineWidth=0.9;c.stroke();c.restore();}
@@ -1176,6 +1286,7 @@ function gildpart38(c){c.save();c.lineJoin="round";c.lineCap="round";c.beginPath
       b.vy+=b.g*dt;
       b.angle+=b.spin*dt;
       if(b.k==='dust' || b.k==='blood')b.vx*=Math.exp(-(b.k==='dust'?4.6:1.54)*dt);
+      if(b.k==='cinder'){b.vx*=Math.exp(-2.8*dt);b.x+=Math.sin(b.age*7.2+b.angle)*(b.sway||28)*dt}
       if(b.y>=b.floor && b.vy>0 && (b.k==='blood' || b.k==='chunk'||b.k==='stone')){
         if(b.k==='stone'){
           if(b.vy<105||b.bounced>1)continue;
@@ -1371,6 +1482,18 @@ function gildpart38(c){c.save();c.lineJoin="round";c.lineCap="round";c.beginPath
         const v=(1-t)*.14;
         poly(c,[.66,-.66,1+v,0,.66,.66,.93,0],i%2?'#ffb332':'#fff4b1');
       }
+    }else if(a.kind==='killRing'){
+      const s=a.scale,ringR=(14+58*e)*s;
+      c.scale(a.dir,1);c.rotate(a.angle);
+      c.save();c.scale(1,.42);c.lineCap='round';
+      c.strokeStyle='#090b10';c.lineWidth=(7.5-5.5*t)*s;c.beginPath();c.arc(0,0,ringR,-2.4,1.9);c.stroke();
+      c.strokeStyle=t<.38?'#ef2631':a.col;c.lineWidth=(2.6-1.8*t)*s;c.beginPath();c.arc(0,0,ringR*.94,-1.9,2.3);c.stroke();
+      c.restore();
+      const L=(46+92*e)*s,w=9.5*(1-t)*s;
+      poly(c,[-L*.72,0,-L*.1,-w,L,0,-L*.1,w],'#090b10');
+      poly(c,[-L*.58,0,-L*.05,-w*.56,L*.94,0,-L*.05,w*.56],'#ef2631');
+      if(t<.46){const core=1-t/.46;poly(c,[-L*.35,0,0,-w*.28*core,L*.86,0,0,w*.28*core],'#f6ebd4')}
+      for(let j=0;j<3;j++)oval(c,L*(.48+j*.24),(j-1)*9*s*e,(3.2-j*.7)*(1-t)*s,(1.6-j*.3)*(1-t)*s,'#090b10');
     }else if(t<.34){
       const k=t/.34;
       c.globalAlpha=(1-k)**1.4;
@@ -1392,6 +1515,12 @@ function gildpart38(c){c.save();c.lineJoin="round";c.lineCap="round";c.beginPath
       if(b.k==='dust'){
         c.globalAlpha=.43*(1-t);
         oval(c,b.x,b.y,r*(.6+t*1.3),r*(.65+t*.4),b.col,b.angle*.06);
+        continue;
+      }
+      if(b.k==='cinder'){
+        c.globalAlpha=clamp(Math.sin(t*Math.PI)*1.15);
+        const sz=r*(1-t*.52),col=t<.22?'#f6ebd4':t<.55?b.col:t<.82?'#ef2631':'#98938b';
+        poly(c,[b.x,b.y-sz*1.9,b.x+sz*.8,b.y,b.x,b.y+sz*1.4,b.x-sz*.8,b.y],col);
         continue;
       }
       c.save();
@@ -1500,6 +1629,6 @@ function gildpart38(c){c.save();c.lineJoin="round";c.lineCap="round";c.beginPath
     c.restore();
   }
   function clear(){ armorBits38.length=slamWaves.length=stainsOnWall.length=strands.length=pieces.length=ribbons.length=streams.length=shocks.length=0;dirty=true;particles.length=flashes.length=pools.length=accents.length=0; }
-  return {scoreFrame,guardTone41,breakArmor38,windup,thunder,slamWave,execution,grip,toss,spray,shock,ribbon,fatal,rubble,violence,unlock,mute,sound,hit,launch,juggle,crash,slash,dust,update,ground,draw,clear};
+  return {scoreFrame,speak,guardTone41,breakArmor38,windup,thunder,slamWave,execution,grip,toss,spray,shock,ribbon,fatal,killMark,rubble,violence,unlock,mute,sound,hit,launch,juggle,crash,slash,dust,update,ground,draw,clear};
 };
 window.fx=window.createBloodbellEffects(Math.random);

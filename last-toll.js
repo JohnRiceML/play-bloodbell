@@ -14,7 +14,7 @@
       floor[3]+heat[2]*.86+extra*.72,floor[4]+heat[3]+extra];
   }
   root.createLastToll=function(ac,out,asset){
-    let buffer,origin=0,ready=false,muted=false;
+    let buffer,origin=0,ready=false,muted=false,themeBuf=null,themeLoops=[];
     let previousRun,previousMode,boss,phase=false,tier=0,dropAt=0;
     let combo=0,slams=0,cinema,rising=false,landed=false,cut=false;
     let lastDrum=-1,duckUntil=0,hold=1,pairedHits=0;
@@ -91,7 +91,9 @@
       for(const name of names){
         const [start,length]=pack.regions[name];
         const first=Math.round(start*rate),last=first+Math.round(length*rate);
-        const count=Math.round(.009*rate);
+        // A loop at sample zero has no pickup. Never read before the buffer.
+        if(first<0||last<=first||last>data.length)throw new Error('Invalid music region '+name);
+        const count=Math.min(first,last-first,Math.round(.009*rate));
         for(let c=0;c<data.numberOfChannels;c++){
           const channel=data.getChannelData(c);
           for(let j=1;j<=count;j++){
@@ -113,10 +115,31 @@
       source.start(at,start+offset%length);
       return {gain,source,target:0};
     }
+    function blendTheme(mainLevel,bossLevel,when,tau){
+      if(!themeLoops.length)return;
+      const targets=[mainLevel,bossLevel];
+      for(let i=0;i<themeLoops.length;i++){
+        const layer=themeLoops[i],value=targets[i]??0;
+        if(layer.target===value)continue;
+        layer.target=value;
+        ramp(layer.gain.gain,value,when,tau);
+      }
+    }
     async function prepare(style){
-      buffer=await decode(asset,tracks);
+      const hymn=root.bloodbellTheme;
+      // Choose the shared downbeat only after both decoders have finished.
+      [buffer,themeBuf]=await Promise.all([
+        decode(asset,tracks),
+        hymn?.mp3&&hymn.regions ? decode(hymn,['main','boss']).catch(err=>{
+          console.warn('Theme loop decode skipped',err);
+          return null;
+        }) : null
+      ]);
       origin=ac.currentTime+.045;
       for(const name of tracks)loops.push(loop(asset,buffer,name,backing,origin,0));
+      if(themeBuf){
+        for(const name of ['main','boss'])themeLoops.push(loop(hymn,themeBuf,name,backing,origin,0));
+      }
       ready=true;
       if(style)await select(style);
     }
@@ -216,11 +239,21 @@
             Array.from(voices).some(v=>v.name==='resolve');
           clearVoices(ringing);
           rising=cut=false;
-          if(mode!=='roster')blend(mode==='pause'||mode==='fall'?paused:quiet,now,.13);
+          if(mode!=='roster'){
+            const hasTheme=themeLoops.length>0;
+            if(hasTheme){
+              const mainVol=mode==='pause'||mode==='fall'?.12:mode==='title'||mode==='epilogue'||mode==='win'?.54:.38;
+              blend(mode==='pause'||mode==='fall'?paused:[.08,0,0,0,0],now,.14);
+              blendTheme(mainVol,0,now,.18);
+            }else blend(mode==='pause'||mode==='fall'?paused:quiet,now,.13);
+          }
           if(!muted&&mode==='win'&&!ringing)play('resolve',.68);
           if(!muted&&mode==='fall')play('summon',.53,.88);
         }
-        if(mode==='roster')blend(theme&&theme.style===style?[.25,0,0,0,0,.39,.135]:quiet,now,.095);
+        if(mode==='roster'){
+          blend(theme&&theme.style===style?[.25,0,0,0,0,.39,.135]:quiet,now,.095);
+          blendTheme(0,0,now,.14);
+        }
         if(mode!=='pause'){boss=cinema=null;tier=0}
         return;
       }
@@ -241,6 +274,11 @@
       const waiting=!chief&&!count&&!execution&&(run.journey?.exit||run.journey?.arrival>0);
       const values=waiting?quiet:fightMix(style,rank,late);
       blend(values,change?now:grid(beat),falling?.32:.063);
+      if(themeLoops.length){
+        const bVol=!waiting&&rank===2?(late?.50:.36):0;
+        const mVol=waiting?.24:0;
+        blendTheme(mVol,bVol,change?now:grid(beat),.18);
+      }
       const s=execution,major=s&&(s.bossFinish||s.ruin),named=major||s?.elite38;
       conductFury(style,cast,form,named);
       const contact=major ? (s.ruin ? .8 : .78) : .68;

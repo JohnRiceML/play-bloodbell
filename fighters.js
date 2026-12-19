@@ -3066,7 +3066,15 @@ function rig(a,time) {
     case 'uppercut':return pose([[0,idle],[.21,[-4,-22,.12,-15,-26,41,-48,-27,-6,26,-6,.22]],[.33,[7,-25,.42,33,-31,31,-45,-24,-6,33,-6,.11]],[.45,[14,-42,.38,72,-85,22,-63,-23,-9,33,-6,-.16]],[.59,[15,-51,.12,50,-131,11,-72,-20,-13,32,-6,-.34]],[.76,[10,-49,.09,44,-123,13,-63,-20,-10,32,-6,-.28]],[1,idle]],p);
     case 'slam':return pose([[0,idle],[.21,[-7,-46,-.21,-22,-134,3,-132,-24,-6,26,-6,-.26]],[.29,[-3,-48,-.08,9,-137,30,-128,-24,-6,29,-6,-.23]],[.42,[16,-34,.94,109,-58,94,-62,-20,-8,41,-6,.45]],[.54,[21,-23,1.12,93,-14,79,-18,-20,-8,43,-6,.92]],[.72,[18,-24,1.1,89,-15,76,-17,-20,-8,43,-6,.87]],[1,idle]],p);
     case 'hurt':return pose([[0,idle],[.12,[-5,-40,-.6,-36,-41,15,-49,-32,-6,21,-16,-.64]],[.52,[-5,-36,-.4,-37,-45,8,-47,-32,-6,23,-9,-.48]],[1,idle]],p);
-    case 'dead':return mix(idle,[0,-40,.08,-27,-59,19,-48,-10,-7,8,-8,-.21],Math.min(1,p*4));
+    case 'dead':return pose([
+      [0,   idle],
+      [.14, [-5,-42,-.42,-38,-74, 28,-72,-22,-14, 24,-18,-.46]],
+      [.36, [-2,-40, .04,-34,-56, 26,-42,-16, -9, 14,-12,-.18]],
+      [.50, [ 0,-40, .12,-24,-44, 18,-32,-10, -7,  8, -8, .08]],
+      [.64, [-1,-40, .05,-30,-52, 22,-38,-12, -8, 11, -9,-.06]],
+      [.80, [ 0,-40, .10,-28,-47, 20,-35,-10, -7,  9, -8, .04]],
+      [1,   [ 0,-40, .11,-29,-46, 20,-34,-10, -7,  9, -8, .06]]
+    ],p);
     case 'tumble':
      if(a.held&&a.gripMove)return pose([
       [.15,[-4,-38,-.47,-28,-58,41,-46,-18,-11,33,-7,-.5]],
@@ -3201,8 +3209,9 @@ window.drawFighter=function(c,a,time=0,betweenArms=null){
   function tails(X,Y){
     const wear=hero?0:a.wear?.body||0;
     const run=action==='walk'||action==='dash'||action==='jump', f=sin(t*6),g=sin(t*6+1.7);
-    let d=(run?3:18)-drive*17, w=(run?96:hero?77:60)+drive*14;
-    let A=d+6*f,B=d-6+6*g,C=d+7-6*f;
+    const wind=action==='lastStand'?(a.clothWind||0):0;
+    let d=(run?3:18)-drive*17-wind*19, w=(run?96:hero?77:60)+drive*14+wind*20;
+    let amp=6+5*wind, A=d+amp*f,B=d-6+amp*g,C=d+7-amp*f;
     begin(X,Y,spine*.14+fall*1.56);
     if(abb||monk||boss||rush){
       const fly=run||action==='strike'||action==='evade'||fall>.16;
@@ -3244,6 +3253,7 @@ window.drawFighter=function(c,a,time=0,betweenArms=null){
       end();return
     }
     if(ox){
+      if(wind>0)c.rotate(-.18*wind+.045*sin(t*7)*(.3+wind));
       // Heavy cut leather mantle with a copper clasp.
       path(fold,'M5 -4L-18 -9L-32 -5L-54 18L-45 17L-64 46L-43 37L-48 45L-17 32L7 25Z',2.5);
       path(cloth,'M-4 -5L-27 -5L-49 14L-37 11L-57 39L-39 25L-23 6Z');
@@ -3974,11 +3984,21 @@ window.drawFighter=function(c,a,time=0,betweenArms=null){
     const k=1-Math.pow(1-p,2), a=-k*1.56-.32*sin(p*pi);
     fall=k;
     c.translate(0,-47+24*k);c.rotate(a);c.translate(0,47)
-  }else if(action==='dead'||action==='down'){
-    let k=action==='down'?clamp((1-p)/.38):clamp(p*2.6);
-    if(action==='down')k=k*k*(3-2*k);
+  }else if(action==='dead'){
+    const drop=clamp(p/.38);
+    const fallCurve=drop*drop*(2-drop*drop);
+    const post=Math.max(0,p-.38);
+    const bounce=post>0?Math.exp(-post*9.5)*Math.abs(sin(post*13.5))*.19:0;
+    const roll=Math.min(1,fallCurve)-bounce*.42;
+    const lift=sin(drop*pi)*5+bounce*28;
+    const rock=post>0&&post<.28?sin(post*24)*Math.exp(-post*11)*.09:0;
+    fall=clamp(roll,0,1);
+    c.translate(fall*36+post*8,-22*fall-lift);
+    c.rotate(-1.56*roll+rock);
+  }else if(action==='down'){
+    let k=clamp((1-p)/.38);k=k*k*(3-2*k);
     fall=k;
-    c.translate(k*(action==='down'?47:36),-23*k-3*sin(k*pi));c.rotate(-1.56*k)
+    c.translate(k*47,-23*k-3*sin(k*pi));c.rotate(-1.56*k);
   }
   const sx=x+sin(spine)*38, sy=y-cos(spine)*38, headX=sx+(ox?7:5)+sin(spine)*15, headY=sy-cos(spine)*(ox?19:15);
   const gate36=(a.role35==='tide'||a.role35==='stag')&&!a.wallPose&&

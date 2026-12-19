@@ -22785,6 +22785,15 @@ function title(){
  menu(6,'Ultimates',292,574,326,openFuryMenu);
  menu(7,'The forge',292,614,326,()=>openForge());
  menu(8,'How to fight',292,654,326,()=>{previous='title';screen('help')});
+ const watch=button(571,649,272,50,()=>attract.start(true));
+ const fg=watch?ink:ivory;
+ brush(576,654,262,40,watch?gold:'#090e16eb');
+ poly([594,665,594,683,608,674],watch?ink:gold);
+ label('Watch trailer',touch||hasPad?720:704,674,15,fg,'center',1.6);
+ if(!touch&&!hasPad){
+  diamond(813,674,15,15,watch?ink:gold,1);
+  label('T',813,674,12,watch?ink:gold,'center',0)
+ }
  if(sel===1)quickHint();
  icons();
  if(!touch)label(hasPad?'D-PAD   Select      A   Confirm':'↑ ↓   Select      Enter   Confirm',292,699,12,'#d9c4a6','center',1.7)
@@ -29500,12 +29509,33 @@ function press(k){
  }
 }
 if(cardView)return runCardScene();
+const attract=window.createAttractMode(document.querySelector('#cinema video'),fx,()=>save.mute);
 addEventListener('keydown',e=>{
+ if(mode==='title'){
+  const dismissed=attract.input();
+  if(e.ctrlKey||e.altKey||e.metaKey)return;
+  if(dismissed){e.preventDefault();unlock();return}
+  if(e.code==='KeyT'){
+   e.preventDefault();
+   if(!e.repeat){unlock();attract.start(true)}
+   return
+  }
+ }
  const k=e.code==='KeyC'&&['title','roster','pause','kit','chart'].includes(mode)?'chart':mapping[e.code];if(!k||e.ctrlKey||e.metaKey||e.altKey)return;
  e.preventDefault();if(e.repeat)return;touch=hasPad=false;unlock();keys[k]=true;press(k)
 });
 addEventListener('keyup',e=>{delete keys[mapping[e.code]];if(e.code==='KeyC')delete keys.chart});
 function point(e){const b=canvas.getBoundingClientRect();return {x:(e.clientX-b.left)*W/b.width,y:(e.clientY-b.top)*H/b.height}}
+// Catch wake-up gestures even in the letterbox outside the canvas.
+addEventListener('pointerdown',e=>{
+ if(mode==='title'&&attract.input()){
+  e.preventDefault();e.stopPropagation();unlock()
+ }
+},true);
+addEventListener('pointermove',e=>{
+ if(mode==='title'&&e.pointerType==='mouse'&&attract.input(true))e.stopPropagation()
+},true);
+addEventListener('wheel',()=>{if(mode==='title')attract.input()},{passive:true});
 canvas.onpointermove=e=>{
  const q=point(e);
  if(stick?.id===e.pointerId){
@@ -29532,10 +29562,13 @@ function gamepad(){
  let next={left:gp.axes[0]<-.35||on(14),right:gp.axes[0]>.35||on(15),up:gp.axes[1]<-.35||on(12),down:gp.axes[1]>.35||on(13),light:on(2),heavy:on(3),jump:on(0),dash:on(1),skill:on(4),fury:on(5),grab:on(7),build:on(6),prop:on(11),finishers:on(10),pause:on(9)};
  const previousKeys=padKeys;
  padKeys=next;
+ if(mode==='title'&&(gp.buttons.some(b=>b.pressed)||gp.axes.some(v=>Math.abs(v)>.35))&&attract.input()){
+  hasPad=true;touch=false;unlock();return
+ }
  for(let [k,v] of Object.entries(next))if(v&&!previousKeys[k]){hasPad=true;touch=false;unlock();press(k==='dash'&&mode!=='fight'?'pause':k)}
 }
-addEventListener('blur',()=>{if(mode==='fight')screen('pause');keys={};held={};stick=null});
-document.addEventListener('visibilitychange',()=>{fx.mute(document.hidden||save.mute);if(document.hidden&&mode==='fight')screen('pause')});
+addEventListener('blur',()=>{attract.stop();if(mode==='fight')screen('pause');keys={};held={};stick=null});
+document.addEventListener('visibilitychange',()=>{attract.stop();fx.mute(document.hidden||save.mute);if(document.hidden&&mode==='fight')screen('pause')});
 let last=0;
 canvas.addEventListener('wheel',e=>{
  if(mode!=='gallery')return;e.preventDefault();
@@ -29543,6 +29576,8 @@ canvas.addEventListener('wheel',e=>{
 },{passive:false});
 function frame(now){
  const dt=Math.max(0,Math.min(.066,(now-last)/1000));last=now;time+=dt;uiTime+=dt;gamepad();
+ attract.update(now,mode==='title',titleShow?.paused||Object.keys(keys).length>0);
+ if(attract.showing){requestAnimationFrame(frame);return}
  if(mode==='fall'){
   tick=0;if(!document.hidden)advanceFall(dt)
  }else if(mode==='fight'){
